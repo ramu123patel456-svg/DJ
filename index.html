@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080b14">
+  <title>DMX STUDIO 3D — Phase 1</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#"><span class="brand-mark">D</span><span>DMX <b>STUDIO 3D</b><small>VIRTUAL LIGHTING LAB</small></span></a>
+      <div class="top-status"><i></i> PHASE 01 <span>STAGE BUILDER</span></div>
+      <button class="btn ghost" id="resetView">Reset View</button>
+    </header>
+    <main class="workspace">
+      <aside class="sidebar">
+        <div class="side-heading"><span>01 / ENVIRONMENT</span><strong>Build your stage</strong></div>
+        <div class="field-label">START WITH A STAGE</div>
+        <div class="stage-options">
+          <button class="stage-card selected" data-preset="festival"><span class="stage-thumb festival">✦</span><b>Festival</b><small>Wide outdoor stage</small></button>
+          <button class="stage-card" data-preset="club"><span class="stage-thumb club">◈</span><b>Nightclub</b><small>Compact indoor stage</small></button>
+          <button class="stage-card" data-preset="concert"><span class="stage-thumb concert">▰</span><b>Concert</b><small>Large concert platform</small></button>
+          <button class="stage-card" data-preset="custom"><span class="stage-thumb custom">＋</span><b>Custom</b><small>Set your dimensions</small></button>
+        </div>
+        <div class="section-line"></div>
+        <div class="field-label">CUSTOM DIMENSIONS <span class="hint">METRES</span></div>
+        <div class="two-fields">
+          <label>Width<input id="stageWidth" type="number" min="6" max="40" value="18"></label>
+          <label>Depth<input id="stageDepth" type="number" min="4" max="24" value="10"></label>
+        </div>
+        <label class="range-label">Stage height <output id="heightValue">1.2 m</output><input id="stageHeight" type="range" min="0.5" max="3" step="0.1" value="1.2"></label>
+        <div class="section-line"></div>
+        <div class="field-label">ADD STRUCTURES</div>
+        <button class="add-button" id="addTruss"><span>＋</span><span><b>Add lighting truss</b><small>Overhead aluminium-style rig</small></span></button>
+        <button class="add-button" id="addStand"><span>＋</span><span><b>Add side stand</b><small>Vertical lighting support</small></span></button>
+        <button class="add-button" id="addScreen"><span>＋</span><span><b>Add LED screen</b><small>Centre stage display</small></span></button>
+        <div class="section-line"></div>
+        <div class="field-label">SCENE SETTINGS</div>
+        <label class="toggle-row">Atmosphere / haze <input id="hazeToggle" type="checkbox" checked><span class="toggle"></span></label>
+        <label class="toggle-row">Show floor grid <input id="gridToggle" type="checkbox" checked><span class="toggle"></span></label>
+        <label class="toggle-row">Stage glow <input id="glowToggle" type="checkbox" checked><span class="toggle"></span></label>
+        <div class="sidebar-foot">PHASE 1 · 3D ENVIRONMENT FOUNDATION</div>
+      </aside>
+      <section class="viewport-wrap">
+        <div class="viewport-head"><div><span class="eyebrow">LIVE 3D PREVIEW</span><h1 id="stageTitle">FESTIVAL STAGE</h1></div><div class="view-actions"><span class="live-dot">LIVE PREVIEW</span><button class="icon-btn" id="saveScene" title="Save scene">⇩</button><button class="icon-btn" id="loadScene" title="Load scene">↥</button><input id="fileInput" type="file" accept=".json" hidden></div></div>
+        <div id="viewport">
+          <div class="viewport-overlay top-left"><span>CAMERA</span><b>ORBIT / FREE VIEW</b></div>
+          <div class="viewport-overlay bottom-left">DRAG TO ROTATE <span>·</span> SCROLL TO ZOOM <span>·</span> RIGHT-DRAG TO PAN</div>
+          <div class="viewport-overlay bottom-right" id="objectCount">03 STRUCTURES</div>
+          <div class="loading" id="loading">Preparing 3D stage…</div>
+        </div>
+        <div class="viewport-footer"><span><i class="status-dot"></i> RENDER ENGINE READY</span><span>DESKTOP · TABLET · MOBILE</span><span>DMX STUDIO 3D / 2026</span></div>
+      </section>
+      <aside class="inspector">
+        <div class="side-heading"><span>02 / PROPERTIES</span><strong>Stage inspector</strong></div>
+        <div class="preview-card"><div class="mini-stage">✦</div><div><b id="inspectorName">Festival stage</b><small id="inspectorDescription">Outdoor · Wide format</small></div></div>
+        <div class="field-label">ENVIRONMENT</div>
+        <label class="select-label">Backdrop
+          <select id="backdrop"><option value="midnight">Midnight</option><option value="black">Deep black</option><option value="blue">Blue arena</option></select>
+        </label>
+        <label class="select-label">Floor finish
+          <select id="floorFinish"><option value="dark">Dark matte</option><option value="metal">Metallic</option><option value="gloss">Gloss black</option></select>
+        </label>
+        <div class="section-line"></div>
+        <div class="field-label">STRUCTURE LIST <span class="hint" id="structureCount">3 ITEMS</span></div>
+        <div id="structureList" class="structure-list"></div>
+        <div class="section-line"></div>
+        <div class="notice"><b>Phase 1 foundation</b><p>Stage building and 3D navigation are ready. Fixture simulation, Sharpy beams, lasers and DMX-style controls arrive in later phases.</p></div>
+        <button class="btn primary full" id="clearExtras">Clear added structures</button>
+      </aside>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
