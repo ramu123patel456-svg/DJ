@@ -38,6 +38,14 @@
         <button class="add-button" id="addStand"><span>＋</span><span><b>Add side stand</b><small>Vertical lighting support</small></span></button>
         <button class="add-button" id="addScreen"><span>＋</span><span><b>Add LED screen</b><small>Centre stage display</small></span></button>
         <div class="section-line"></div>
+        <div class="field-label">VIRTUAL LIGHT FIXTURES <span class="hint">PHASE 2</span></div>
+        <button class="add-button fixture-add" data-fixture="sharpy"><span>＋</span><span><b>Sharpy / Beam</b><small>Narrow moving beam</small></span></button>
+        <button class="add-button fixture-add" data-fixture="spot"><span>＋</span><span><b>Moving Spot</b><small>Gobo and focused beam</small></span></button>
+        <button class="add-button fixture-add" data-fixture="wash"><span>＋</span><span><b>Wash Light</b><small>Wide colour coverage</small></span></button>
+        <div class="section-line"></div>
+        <div class="field-label">VIRTUAL LASER EFFECTS <span class="hint">PHASE 3</span></div>
+        <button class="add-button fixture-add" data-fixture="laser"><span>＋</span><span><b>RGB Laser Projector</b><small>Simulated fan / tunnel / grid</small></span></button>
+        <div class="section-line"></div>
         <div class="field-label">SCENE SETTINGS</div>
         <label class="toggle-row">Atmosphere / haze <input id="hazeToggle" type="checkbox" checked><span class="toggle"></span></label>
         <label class="toggle-row">Show floor grid <input id="gridToggle" type="checkbox" checked><span class="toggle"></span></label>
@@ -68,8 +76,15 @@
         <div class="field-label">STRUCTURE LIST <span class="hint" id="structureCount">3 ITEMS</span></div>
         <div id="structureList" class="structure-list"></div>
         <div class="section-line"></div>
-        <div class="notice"><b>Phase 1 foundation</b><p>Stage building and 3D navigation are ready. Fixture simulation, Sharpy beams, lasers and DMX-style controls arrive in later phases.</p></div>
-        <button class="btn primary full" id="clearExtras">Clear added structures</button>
+        <div class="field-label">FIXTURE CONTROLS <span class="hint">SELECT A LIGHT</span></div>
+        <div id="fixtureList" class="structure-list"></div>
+        <div id="fixtureEditor" class="fixture-editor">
+          <div class="empty-selection">Add a fixture, then select it here to edit its look.</div>
+        </div>
+        <div class="section-line"></div>
+        <div class="notice"><b>Virtual lighting preview</b><p>Fixtures and laser patterns are visual simulations only. They do not connect to or control physical laser projectors or DMX equipment.</p></div>
+        <button class="btn primary full" id="clearFixtures">Remove all lights</button>
+        <button class="btn ghost full" id="clearExtras">Clear added structures</button>
       </aside>
     </main>
   </div>

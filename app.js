@@ -23,6 +23,8 @@
   let radius=37, theta=Math.PI/4, phi=1.05, dragging=false, panning=false, lastX=0,lastY=0;
   const stageGroup = new THREE.Group(); scene.add(stageGroup);
   const extras = [];
+  const fixtures = [];
+  let selectedFixture = null;
   let currentPreset='festival', width=18, depth=10, stageHeight=1.2;
   let floorGrid;
   function mat(color,roughness=.65,metalness=.15,emissive=0x000000){return new THREE.MeshStandardMaterial({color,roughness,metalness,emissive,emissiveIntensity:.35});}
@@ -61,7 +63,9 @@
     if($('hazeToggle').checked) addHaze();
     if($('glowToggle').checked){const glow=new THREE.PointLight(0x20cce0,1.5,width);glow.position.set(0,stageHeight+1,depth/2+2);stageGroup.add(glow);}
     extras.forEach(e=>stageGroup.add(e));
+    fixtures.forEach(f=>{ buildFixtureVisual(f); });
     updateList();
+    updateFixtureList();
   }
   function addGround(){
     const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),mat($('floorFinish').value==='metal'?0x202a3b:$('floorFinish').value==='gloss'?0x080d18:0x101522,.85,.25));
@@ -93,6 +97,101 @@
     names.forEach((name,i)=>{const row=document.createElement('div');row.className='structure-item';row.innerHTML='<span>'+name+'</span><span style="color:#64728a">●</span>';list.appendChild(row);});
     $('structureCount').textContent=names.length+' ITEMS';$('objectCount').textContent=String(names.length).padStart(2,'0')+' STRUCTURES';
   }
+
+  // Virtual fixture and laser rendering. All beams are non-operational visual effects.
+  const fixtureColors={sharpy:0x55dfff,spot:0xffc76b,wash:0x9b79ff,laser:0x43ff9b};
+  function fixtureLabel(type){return ({sharpy:'Sharpy / Beam',spot:'Moving Spot',wash:'Wash Light',laser:'RGB Laser'})[type]||type;}
+  function addFixture(type){
+    const f={id:'fx-'+Date.now()+'-'+Math.floor(Math.random()*9999),type,color:fixtureColors[type],intensity:0.85,pan:(fixtures.length%3-1)*25,tilt:35,pattern:'fan',enabled:true,phase:Math.random()*Math.PI*2};
+    fixtures.push(f);selectedFixture=f;buildFixtureVisual(f);updateFixtureList();renderFixtureEditor();
+  }
+  function removeFixture(id){const i=fixtures.findIndex(f=>f.id===id);if(i<0)return;fixtures.splice(i,1);if(selectedFixture&&selectedFixture.id===id)selectedFixture=fixtures[0]||null;buildStage();renderFixtureEditor();}
+  function fixturePosition(f,index){
+    const x=fixtures.length===1?0:((index%5)-2)*Math.min(2.8,width/7);
+    return new THREE.Vector3(x,stageHeight+7,-depth/2+1.2);
+  }
+  function buildFixtureVisual(f){
+    const index=fixtures.indexOf(f), root=new THREE.Group();root.userData.fixtureId=f.id;
+    const bodyMat=mat(0x252f40,.35,.75), headMat=mat(0x0c1420,.28,.7);
+    const base=cylinder(root,.22,.25,.22,bodyMat,0,0,0,16);
+    const yoke=box(root,.14,.75,.14,bodyMat,0,.48,0);
+    const head=box(root,.58,.36,.42,headMat,0,.88,0);
+    const lens=new THREE.Mesh(new THREE.CircleGeometry(f.type==='wash'?.23:.13,24),new THREE.MeshBasicMaterial({color:f.color}));
+    lens.position.set(0,.88,.216);root.add(lens);
+    const glow=new THREE.PointLight(f.color,Math.max(.1,f.intensity*1.4),f.type==='wash'?12:7);glow.position.set(0,.85,.4);root.add(glow);
+    root.position.copy(fixturePosition(f,index));
+    root.rotation.y=THREE.MathUtils.degToRad(f.pan);
+    const beamGroup=new THREE.Group();root.add(beamGroup);
+    const beamColor=new THREE.Color(f.color);
+    if(f.type==='laser'){
+      const lineMat=new THREE.LineBasicMaterial({color:beamColor,transparent:true,opacity:f.intensity});
+      const positions=[];
+      const count=f.pattern==='grid'?18: f.pattern==='tunnel'?14:12;
+      for(let i=0;i<count;i++){
+        const spread=(i/(count-1)-.5);
+        if(f.pattern==='grid'){
+          positions.push(0,0,0, spread*12,-2.2,-10, 0,0,0, spread*12,-2.2,-10);
+        }else if(f.pattern==='tunnel'){
+          const a=i/count*Math.PI*2;positions.push(0,0,0,Math.cos(a)*6,-1.8, -10+Math.sin(a)*2);
+        }else{
+          positions.push(0,0,0,spread*12,-2.5,-10);
+        }
+      }
+      const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+      beamGroup.add(new THREE.LineSegments(geo,lineMat));
+    }else{
+      const length=f.type==='wash'?8:13;
+      const radius=f.type==='wash'?2.4:f.type==='spot'?.48:.16;
+      const beamMat=new THREE.MeshBasicMaterial({color:f.color,transparent:true,opacity:f.intensity*.22,depthWrite:false,side:THREE.DoubleSide});
+      const beam=new THREE.Mesh(new THREE.CylinderGeometry(radius*.08,radius,length,24,1,true),beamMat);
+      beam.position.set(0,-length/2,-length*.35);beam.rotation.x=-Math.PI/2;beamGroup.add(beam);
+      if(f.type==='spot'){
+        const cone=new THREE.Mesh(new THREE.ConeGeometry(.5,1,24),new THREE.MeshBasicMaterial({color:f.color,transparent:true,opacity:.12,wireframe:true}));
+        cone.position.set(0,-1.2,-4);cone.rotation.x=-Math.PI/2;beamGroup.add(cone);
+      }
+    }
+    beamGroup.rotation.x=THREE.MathUtils.degToRad(f.tilt);
+    beamGroup.rotation.y=THREE.MathUtils.degToRad(f.pan*.35);
+    root.userData.beamGroup=beamGroup;root.userData.glow=glow;root.userData.lens=lens;root.userData.fixtureId=f.id;
+    stageGroup.add(root);f.visual=root;
+    applyFixtureSettings(f);
+  }
+  function applyFixtureSettings(f){
+    if(!f.visual)return;
+    f.visual.userData.glow.color.setHex(f.color);f.visual.userData.glow.intensity=f.enabled?f.intensity*1.5:0;
+    f.visual.userData.lens.material.color.setHex(f.color);
+    f.visual.userData.beamGroup.rotation.x=THREE.MathUtils.degToRad(f.tilt);
+    f.visual.userData.beamGroup.rotation.y=THREE.MathUtils.degToRad(f.pan*.35);
+    f.visual.userData.beamGroup.visible=f.enabled;
+    f.visual.rotation.y=THREE.MathUtils.degToRad(f.pan);
+    f.visual.traverse(o=>{if(o.material&&o.material.transparent&&o.material.opacity!==undefined){o.material.opacity=f.enabled?f.intensity*(f.type==='laser'?.95:.22):0;}});
+  }
+  function updateFixtureList(){
+    const list=$('fixtureList');if(!list)return;list.innerHTML='';
+    if(!fixtures.length){list.innerHTML='<div class="empty-selection">No lights added yet. Choose a fixture from the left panel.</div>';return;}
+    fixtures.forEach(f=>{const row=document.createElement('div');row.className='structure-item fixture-row'+(selectedFixture&&selectedFixture.id===f.id?' active':'');const name=document.createElement('span');name.textContent=fixtureLabel(f.type);const kind=document.createElement('span');kind.className='fixture-kind';kind.textContent=f.type;const del=document.createElement('button');del.textContent='×';del.title='Remove fixture';del.onclick=e=>{e.stopPropagation();removeFixture(f.id);};row.append(name,kind,del);row.onclick=()=>{selectedFixture=f;updateFixtureList();renderFixtureEditor();};list.appendChild(row);});
+  }
+  function renderFixtureEditor(){
+    const editor=$('fixtureEditor');if(!editor)return;
+    if(!selectedFixture){editor.innerHTML='<div class="empty-selection">Select a light to edit its properties.</div>';return;}
+    const f=selectedFixture;
+    editor.innerHTML='';
+    const title=document.createElement('div');title.innerHTML='<b>'+fixtureLabel(f.type)+'</b> <span class="fixture-kind">VIRTUAL FIXTURE</span>';editor.appendChild(title);
+    const makeRange=(label,key,min,max,step,suffix)=>{const wrap=document.createElement('label');const out=document.createElement('output');out.textContent=f[key]+(suffix||'');wrap.textContent=label+' ';wrap.appendChild(out);const input=document.createElement('input');input.type='range';input.min=min;input.max=max;input.step=step;input.value=f[key];input.oninput=()=>{f[key]=Number(input.value);out.textContent=f[key]+(suffix||'');applyFixtureSettings(f);};wrap.appendChild(input);editor.appendChild(wrap);};
+    makeRange('Intensity','intensity',0,1,.05,'');
+    makeRange('Pan','pan',-180,180,1,'°');
+    makeRange('Tilt','tilt',-10,90,1,'°');
+    const colorLabel=document.createElement('label');colorLabel.textContent='Fixture colour';const color=document.createElement('input');color.type='color';color.value='#'+f.color.toString(16).padStart(6,'0');color.oninput=()=>{f.color=parseInt(color.value.slice(1),16);applyFixtureSettings(f);};colorLabel.appendChild(color);editor.appendChild(colorLabel);
+    if(f.type==='laser'){
+      const patternLabel=document.createElement('label');patternLabel.textContent='Laser pattern';const select=document.createElement('select');
+      [['fan','Fan'],['tunnel','Tunnel'],['grid','Grid']].forEach(([v,t])=>{const o=document.createElement('option');o.value=v;o.textContent=t;select.appendChild(o);});select.value=f.pattern;
+      select.onchange=()=>{f.pattern=select.value;buildStage();renderFixtureEditor();};patternLabel.appendChild(select);editor.appendChild(patternLabel);
+    }
+    const enabled=document.createElement('label');const check=document.createElement('input');check.type='checkbox';check.checked=f.enabled;check.onchange=()=>{f.enabled=check.checked;applyFixtureSettings(f);};enabled.appendChild(check);enabled.append(' Fixture enabled');editor.appendChild(enabled);
+  }
+  document.querySelectorAll('.fixture-add').forEach(b=>b.addEventListener('click',()=>addFixture(b.dataset.fixture)));
+  $('clearFixtures').onclick=()=>{fixtures.length=0;selectedFixture=null;buildStage();renderFixtureEditor();};
+
   function setPreset(p){
     currentPreset=p;
     if(p==='festival'){width=18;depth=10;stageHeight=1.2;$('inspectorName').textContent='Festival stage';$('inspectorDescription').textContent='Outdoor · Wide format';$('stageTitle').textContent='FESTIVAL STAGE';}
@@ -110,9 +209,9 @@
   $('backdrop').onchange=()=>{const c=$('backdrop').value==='black'?0x030407:$('backdrop').value==='blue'?0x0a1428:0x080c16;scene.background.setHex(c);scene.fog.color.setHex(c);};
   $('clearExtras').onclick=()=>{extras.length=0;buildStage();};
   $('resetView').onclick=()=>{theta=Math.PI/4;phi=1.05;radius=37;target.set(0,2,0);};
-  $('saveScene').onclick=()=>{const data={preset:currentPreset,width,depth,stageHeight,extras:extras.map(e=>e.userData.type),settings:{haze:$('hazeToggle').checked,grid:$('gridToggle').checked,glow:$('glowToggle').checked,backdrop:$('backdrop').value,floor:$('floorFinish').value}};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dmx-studio-scene.json';a.click();URL.revokeObjectURL(a.href);};
+  $('saveScene').onclick=()=>{const data={preset:currentPreset,width,depth,stageHeight,extras:extras.map(e=>e.userData.type),fixtures:fixtures.map(({id,type,color,intensity,pan,tilt,pattern,enabled})=>({id,type,color,intensity,pan,tilt,pattern,enabled})),settings:{haze:$('hazeToggle').checked,grid:$('gridToggle').checked,glow:$('glowToggle').checked,backdrop:$('backdrop').value,floor:$('floorFinish').value}};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dmx-studio-scene.json';a.click();URL.revokeObjectURL(a.href);};
   $('loadScene').onclick=()=>$('fileInput').click();
-  $('fileInput').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);width=d.width||18;depth=d.depth||10;stageHeight=d.stageHeight||1.2;$('stageWidth').value=width;$('stageDepth').value=depth;$('stageHeight').value=stageHeight;$('heightValue').textContent=stageHeight.toFixed(1)+' m';if(d.settings){$('hazeToggle').checked=!!d.settings.haze;$('gridToggle').checked=!!d.settings.grid;$('glowToggle').checked=!!d.settings.glow;$('backdrop').value=d.settings.backdrop||'midnight';$('floorFinish').value=d.settings.floor||'dark';$('backdrop').dispatchEvent(new Event('change'));}extras.length=0;buildStage();(d.extras||[]).forEach(addStructure);currentPreset=d.preset||'custom';$('stageTitle').textContent=(currentPreset==='custom'?'CUSTOM':currentPreset.toUpperCase())+' STAGE';document.querySelectorAll('.stage-card').forEach(b=>b.classList.toggle('selected',b.dataset.preset===currentPreset));}catch(err){alert('That scene file could not be loaded.');}};r.readAsText(f);e.target.value='';};
+  $('fileInput').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);width=d.width||18;depth=d.depth||10;stageHeight=d.stageHeight||1.2;$('stageWidth').value=width;$('stageDepth').value=depth;$('stageHeight').value=stageHeight;$('heightValue').textContent=stageHeight.toFixed(1)+' m';if(d.settings){$('hazeToggle').checked=!!d.settings.haze;$('gridToggle').checked=!!d.settings.grid;$('glowToggle').checked=!!d.settings.glow;$('backdrop').value=d.settings.backdrop||'midnight';$('floorFinish').value=d.settings.floor||'dark';$('backdrop').dispatchEvent(new Event('change'));}extras.length=0;fixtures.length=0;selectedFixture=null;(d.extras||[]).forEach(addStructure);(d.fixtures||[]).forEach(f=>{const nf={...f,phase:Math.random()*Math.PI*2,visual:null};fixtures.push(nf);selectedFixture=nf;});buildStage();renderFixtureEditor();currentPreset=d.preset||'custom';$('stageTitle').textContent=(currentPreset==='custom'?'CUSTOM':currentPreset.toUpperCase())+' STAGE';document.querySelectorAll('.stage-card').forEach(b=>b.classList.toggle('selected',b.dataset.preset===currentPreset));}catch(err){alert('That scene file could not be loaded.');}};r.readAsText(f);e.target.value='';};
   function resize(){const w=$('viewport').clientWidth,h=$('viewport').clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}
   const obs=new ResizeObserver(resize);obs.observe($('viewport'));resize();
   const canvas=renderer.domElement;
@@ -123,6 +222,6 @@
   let touchDist=0;
   canvas.addEventListener('touchstart',e=>{if(e.touches.length===2)touchDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);},{passive:true});
   canvas.addEventListener('touchmove',e=>{if(e.touches.length===2){const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);radius=Math.max(12,Math.min(90,radius+(touchDist-d)*.06));touchDist=d;}},{passive:true});
-  function animate(){requestAnimationFrame(animate);camera.position.set(target.x+radius*Math.sin(phi)*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*Math.sin(phi)*Math.cos(theta));camera.lookAt(target);renderer.render(scene,camera);}
+  function animate(){requestAnimationFrame(animate);fixtures.forEach(f=>{if(f.visual&&f.enabled){const sway=Math.sin(performance.now()*.00055+f.phase)*2.5;f.visual.rotation.y=THREE.MathUtils.degToRad(f.pan+sway);}});camera.position.set(target.x+radius*Math.sin(phi)*Math.sin(theta),target.y+radius*Math.cos(phi),target.z+radius*Math.sin(phi)*Math.cos(theta));camera.lookAt(target);renderer.render(scene,camera);}
   setPreset('festival');$('loading').style.display='none';animate();
 })();
